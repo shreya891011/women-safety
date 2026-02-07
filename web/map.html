@@ -1,0 +1,200 @@
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Live Location & Safe Zones</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+
+    <style>
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+        }
+
+        header {
+            background: #6a1b9a;
+            color: white;
+            text-align: center;
+            padding: 20px;
+        }
+
+        .back {
+            display: block;
+            text-align: center;
+            margin: 10px;
+            font-weight: bold;
+            text-decoration: none;
+            color: #6a1b9a;
+        }
+
+        #map {
+            height: 80vh;
+            margin: 10px;
+            border-radius: 15px;
+        }
+
+        .sos-btn {
+            position: absolute;
+            top: 140px;
+            right: 20px;
+            background: red;
+            color: white;
+            padding: 15px 18px;
+            border-radius: 50%;
+            font-weight: bold;
+            cursor: pointer;
+            z-index: 1000;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+        }
+
+        .legend {
+            background: white;
+            padding: 10px;
+            border-radius: 8px;
+            font-size: 14px;
+        }
+
+        .toggle-btn {
+            position: absolute;
+            bottom: 30px;
+            right: 20px;
+            background: #6a1b9a;
+            color: white;
+            padding: 8px 12px;
+            border-radius: 8px;
+            cursor: pointer;
+            z-index: 1000;
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <h1>Live Location & Safe Zones</h1>
+</header>
+
+<a href="index.html" class="back">← Back to Home</a>
+
+<div id="map"></div>
+
+<div class="sos-btn" onclick="sendSOS()">SOS</div>
+<div class="toggle-btn" onclick="toggleLegend()">Legend</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+    var map = L.map('map').setView([22.7196, 75.8577], 13);
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap'
+    }).addTo(map);
+
+    var userLat, userLng;
+    var routeLine;
+
+    var safeZones = [
+        {name: "Police Area", lat: 22.7245, lng: 75.8600},
+        {name: "Hospital Area", lat: 22.7180, lng: 75.8525},
+        {name: "Public Area", lat: 22.7125, lng: 75.8585}
+    ];
+
+  
+    var dangerZones = [
+        {name: "Isolated Area", lat: 22.7090, lng: 75.8650},
+        {name: "Low Light Area", lat: 22.7280, lng: 75.8500}
+    ];
+
+    if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(function (position) {
+            userLat = position.coords.latitude;
+            userLng = position.coords.longitude;
+
+            map.setView([userLat, userLng], 15);
+
+            L.marker([userLat, userLng])
+                .addTo(map)
+                .bindPopup("You are here")
+                .openPopup();
+
+            showRouteToNearestSafeZone();
+        });
+    }
+
+  
+    safeZones.forEach(zone => {
+        L.circle([zone.lat, zone.lng], {
+            color: 'green',
+            fillColor: '#7CFC90',
+            fillOpacity: 0.5,
+            radius: 400
+        }).addTo(map).bindPopup("Safe Zone: " + zone.name);
+    });
+
+
+    dangerZones.forEach(zone => {
+        L.circle([zone.lat, zone.lng], {
+            color: 'red',
+            fillColor: '#FF7F7F',
+            fillOpacity: 0.5,
+            radius: 350
+        }).addTo(map).bindPopup("Danger Zone: " + zone.name);
+    });
+
+  
+    function showRouteToNearestSafeZone() {
+        var nearest = safeZones[0];
+        var minDist = distance(userLat, userLng, nearest.lat, nearest.lng);
+
+        safeZones.forEach(zone => {
+            var d = distance(userLat, userLng, zone.lat, zone.lng);
+            if (d < minDist) {
+                minDist = d;
+                nearest = zone;
+            }
+        });
+
+        routeLine = L.polyline([
+            [userLat, userLng],
+            [nearest.lat, nearest.lng]
+        ], {color: 'blue', weight: 4}).addTo(map);
+
+        routeLine.bindPopup("Route to nearest safe zone");
+    }
+
+    function distance(lat1, lon1, lat2, lon2) {
+        return Math.sqrt(Math.pow(lat1 - lat2, 2) + Math.pow(lon1 - lon2, 2));
+    }
+
+    function sendSOS() {
+        alert("SOS Alert Sent!\nYour location has been shared.");
+    }
+
+    var legendVisible = false;
+    var legend = L.control({position: 'bottomleft'});
+
+    legend.onAdd = function () {
+        var div = L.DomUtil.create('div', 'legend');
+        div.innerHTML =
+            "<b>Map Legend</b><br>" +
+            "🔵 Your Location<br>" +
+            "🟢 Safe Zone<br>" +
+            "🔴 Danger Zone<br>" +
+            "🔷 Route to Safe Zone";
+        return div;
+    };
+
+    function toggleLegend() {
+        if (!legendVisible) {
+            legend.addTo(map);
+            legendVisible = true;
+        } else {
+            legend.remove();
+            legendVisible = false;
+        }
+    }
+</script>
+
+</body>
+</html>
